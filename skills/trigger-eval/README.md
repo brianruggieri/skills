@@ -54,7 +54,8 @@ Negative prompts are the valuable half: write them as near-misses
   Opus 5.5, Sonnet 5.5, Haiku 5.5) get about 30,000 chars, and with ~130
   skills (~57,000 chars in full) about 55 user and plugin skills are
   still listed by name only. The descriptions dropped are those of the
-  skills invoked least (`skillUsage` in `~/.claude.json`), which makes a
+  skills invoked least (per the docs; 2.1.334 ranks by `skillUsage` in
+  `~/.claude.json`, undocumented), which makes a
   new or rarely used skill under test the likeliest to lose its
   description. A stock Haiku 4.5 session sees none. To measure the stock,
   name-only behavior, pass `--stock-budget`; to keep every description

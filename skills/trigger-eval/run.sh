@@ -29,9 +29,11 @@ while [ $# -gt 0 ]; do case "$1" in
 esac; done
 
 # Skill-listing budget. Claude Code sizes the skill listing to ~1% of the
-# model's context; past that it lists user/plugin skills by NAME ONLY. With
-# ~130 skills installed, a 200k-context model (Haiku) sees no descriptions
-# at all, so the matrix would score names, not the description under test.
+# model's context; past that it lists user/plugin skills by NAME ONLY,
+# dropping the least-invoked first. With ~130 skills installed, a
+# 200k-context model (Haiku 4.5) sees no descriptions at all, and even a
+# 1M-context model drops ~55, so the matrix could score names, not the
+# description under test.
 # Default to a budget large enough for every description; the caller's env
 # wins. --stock-budget unsets it to measure what a stock session sees.
 if [ "$STOCK_BUDGET" = yes ]; then

@@ -49,9 +49,17 @@ Negative prompts are the valuable half: write them as near-misses
   130 lines had descriptions and the same matrix scored 5/6. So `run.sh`
   exports `SLASH_COMMAND_TOOL_CHAR_BUDGET=100000` unless the environment
   already sets it, and prints the budget in effect. The default matrix
-  therefore measures the description itself, which a 1M-context session
-  sees, not what a stock Haiku session sees. To measure the stock,
-  name-only behavior, pass `--stock-budget`.
+  therefore measures the description itself, which no stock session on
+  a machine this full is guaranteed to see. 1M-context models (Fable,
+  Opus 5.5, Sonnet 5.5, Haiku 5.5) get about 30,000 chars, and with ~130
+  skills (~57,000 chars in full) about 55 user and plugin skills are
+  still listed by name only. The descriptions dropped are those of the
+  skills invoked least (per the docs; 2.1.334 ranks by `skillUsage` in
+  `~/.claude.json`, undocumented), which makes a
+  new or rarely used skill under test the likeliest to lose its
+  description. A stock Haiku 4.5 session sees none. To measure the stock,
+  name-only behavior, pass `--stock-budget`; to keep every description
+  in normal sessions, raise `skillListingBudgetFraction` in settings.
 - The matrix loads the INSTALLED skill (`~/.claude/skills/<skill>`, often
   a symlink to a checkout), not a copy in the `--cwd` project: a
   project-scope `.claude/skills/<skill>` with the same name does not

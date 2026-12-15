@@ -17,7 +17,7 @@ Codex picks the image model itself (`gpt-image-2` per OpenAI's docs on
 cd <writable-work-dir> && gtimeout 300 codex exec --sandbox workspace-write --skip-git-repo-check \
   -o ./.codex-last.txt \
   '$imagegen a seamless granite curling-stone texture, top-down, photorealistic. Save to ./stone.png' \
-  </dev/null >/dev/null 2>&1; cat ./.codex-last.txt; test -s ./stone.png
+  </dev/null >./.codex-run.log 2>&1 && cat ./.codex-last.txt && test -s ./stone.png
 ```
 
 Every flag was earned on a live run:
@@ -26,15 +26,18 @@ Every flag was earned on a live run:
 - `--skip-git-repo-check` — outside a trusted dir codex exits 1 ("Not inside a
   trusted directory").
 - `</dev/null` — codex otherwise waits on stdin and hangs under the Bash tool.
-- `gtimeout 300` — an image turn takes about 1-1.5 minutes.
-- `-o` + `>/dev/null` — a run prints ~35 KB of log (it cats its own skill);
-  `-o` keeps only the final message.
+- `gtimeout 300` — an image turn takes about 1-1.5 minutes. `gtimeout` is
+  Homebrew coreutils (`timeout` on Linux); drop the prefix if neither exists.
+- `-o` + `>./.codex-run.log` — a run prints ~35 KB of log (it cats its own
+  skill); `-o` keeps only the final message, the log holds the cause when the
+  `&&` chain stops.
+- Name a file that doesn't exist yet, so `test -s` can't pass on an old one.
 - `test -s` and then look at the image: codex's summary is not evidence (it
   reported "alpha channel preserved" on an edit that had lost its alpha).
 
 Where the file lands: the built-in tool always writes
 `$CODEX_HOME/generated_images/<session-id>/exec-*.png` (default `~/.codex`),
-then codex copies it to the path you named. That store is never cleaned up and
+then codex copies it to the path you named. Nothing cleans that store up; it
 grows by one folder per run. Point project code at the copy, never the store.
 
 Size is not native: requested sizes are met by resampling (a "1024x1024"
@@ -77,7 +80,9 @@ composite the result on a bright colour and look before trusting the alpha.
      (usage: `$CODEX_HOME/skills/.system/imagegen/references/cli.md`). A key
      alone or the word "batch" keeps codex on the subscription path, one call
      per image. That CLI defaults to `gpt-image-2`, which the API deprecated
-     (shutdown 2027-02-10), and it can't do transparent backgrounds.
+     (shutdown 2027-02-10) and can't do transparent backgrounds; the bundled
+     skill's transparent route is `gpt-image-1.5`, which the API shut down on
+     2026-12-01.
   2. **Local ComfyUI** via the `comfy` MCP server (`server_info` first, then
      `generate_image` for plain text-to-image): zero marginal cost, offline.
      The right answer for iterative texture loops (the stone-texture

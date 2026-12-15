@@ -48,8 +48,10 @@ and resize it yourself.
 ## Edit
 
 ```bash
-codex exec --sandbox workspace-write --skip-git-repo-check -i ./stone.png -- \
-  '$imagegen edit the attached image: <change only X; keep Y unchanged>. Save to ./stone-v2.png' </dev/null
+cd <writable-work-dir> && gtimeout 300 codex exec --sandbox workspace-write --skip-git-repo-check \
+  -o ./.codex-last.txt -i ./stone.png -- \
+  '$imagegen edit the attached image: <change only X; keep Y unchanged>. Save to ./stone-v2.png' \
+  </dev/null >./.codex-run.log 2>&1 && cat ./.codex-last.txt && test -s ./stone-v2.png
 ```
 
 - `-i/--image` accepts several files, so end the list with `--`. Without it
@@ -77,14 +79,17 @@ composite the result on a bright colour and look before trusting the alpha.
      subscription isn't practical; a big batch qualifies). The user sets
      `OPENAI_API_KEY` and the prompt asks explicitly for the CLI/API path;
      Codex's bundled skill then runs its `scripts/image_gen.py generate-batch`
-     (usage: `$CODEX_HOME/skills/.system/imagegen/references/cli.md`). A key
+     (usage: `$CODEX_HOME/skills/.system/imagegen/references/cli.md`; it needs
+     network, which `workspace-write` blocks unless configured, see
+     `references/codex-network.md` beside it). Untested here. A key
      alone or the word "batch" keeps codex on the subscription path, one call
      per image. That CLI defaults to `gpt-image-2`, which the API deprecated
      (shutdown 2027-02-10) and can't do transparent backgrounds; the bundled
      skill's transparent route is `gpt-image-1.5`, which the API shut down on
      2026-12-01.
   2. **Local ComfyUI** via the `comfy` MCP server (`server_info` first, then
-     `generate_image` for plain text-to-image): zero marginal cost, offline.
+     `generate_image` for plain text-to-image; configured, not yet exercised
+     from this skill): zero marginal cost, offline.
      The right answer for iterative texture loops (the stone-texture
      ralph-loop lesson: vision-scored generation loops plateau, so generate
      few and pick by eye).

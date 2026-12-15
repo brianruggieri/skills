@@ -3,7 +3,7 @@
 # when it should and stays silent when it shouldn't.
 #
 # Usage:
-#   run.sh <skill-name> [--model MODEL] [--cwd DIR]
+#   run.sh <skill-name> [--model MODEL] [--cwd DIR] [--stock-budget]
 #
 # Prompt sets live in prompts/<skill-name>.txt, one per line:
 #   + prompt that MUST load the skill
@@ -17,14 +17,30 @@
 set -uo pipefail
 cd "$(dirname "$0")"
 
-SKILL="${1:?usage: run.sh <skill-name> [--model MODEL] [--cwd DIR]}"; shift
+SKILL="${1:?usage: run.sh <skill-name> [--model MODEL] [--cwd DIR] [--stock-budget]}"; shift
 MODEL="claude-haiku-4-5-20251001"
 RUN_CWD=""
+STOCK_BUDGET=no
 while [ $# -gt 0 ]; do case "$1" in
 	--model) MODEL="$2"; shift 2 ;;
 	--cwd) RUN_CWD="$2"; shift 2 ;;
+	--stock-budget) STOCK_BUDGET=yes; shift ;;
 	*) echo "unknown flag: $1" >&2; exit 2 ;;
 esac; done
+
+# Skill-listing budget. Claude Code sizes the skill listing to ~1% of the
+# model's context; past that it lists user/plugin skills by NAME ONLY. With
+# ~130 skills installed, a 200k-context model (Haiku) sees no descriptions
+# at all, so the matrix would score names, not the description under test.
+# Default to a budget large enough for every description; the caller's env
+# wins. --stock-budget unsets it to measure what a stock session sees.
+if [ "$STOCK_BUDGET" = yes ]; then
+	unset SLASH_COMMAND_TOOL_CHAR_BUDGET
+	echo "skill-listing budget: Claude Code stock (descriptions may be dropped)"
+else
+	export SLASH_COMMAND_TOOL_CHAR_BUDGET="${SLASH_COMMAND_TOOL_CHAR_BUDGET:-100000}"
+	echo "skill-listing budget: SLASH_COMMAND_TOOL_CHAR_BUDGET=$SLASH_COMMAND_TOOL_CHAR_BUDGET chars"
+fi
 
 PROMPTS="prompts/${SKILL}.txt"
 [ -f "$PROMPTS" ] || { echo "no prompt set at $PROMPTS — write one (+/- prefixed lines)" >&2; exit 2; }
@@ -74,11 +90,20 @@ while IFS= read -r line; do
 
 	before=$(ls "$PROJ_DIR"/*.jsonl 2>/dev/null | wc -l)
 	# env -u: nested claude -p hangs inside a live session otherwise
+	# </dev/null: claude -p slurps inherited stdin, which is the prompt file
+	# itself here — without this the whole matrix leaks into every session
 	( cd "$RUN_CWD" && env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u CLAUDE_CODE_SESSION_ID \
-		$TIMEOUT claude -p "$prompt" --model "$MODEL" --max-turns 2 --permission-mode "$PERM_MODE" ) >/dev/null 2>&1
+		$TIMEOUT claude -p "$prompt" --model "$MODEL" --max-turns 2 --permission-mode "$PERM_MODE" ) >/dev/null 2>&1 </dev/null
 
-	# newest transcript = this run
-	f=$(ls -t "$PROJ_DIR"/*.jsonl 2>/dev/null | head -1)
+	# newest transcript = this run, but only if the call wrote one: a call
+	# that died before saving would otherwise score the previous prompt's file
+	after=$(ls "$PROJ_DIR"/*.jsonl 2>/dev/null | wc -l)
+	f=""
+	[ "$after" -gt "$before" ] && f=$(ls -t "$PROJ_DIR"/*.jsonl 2>/dev/null | head -1)
+	# no transcript, or an API error (401, quota) inside it, is not a "no":
+	# score it ERR so a failed call can't pass a negative prompt
+	err=no
+	{ [ -z "$f" ] || grep -q '"isApiErrorMessage":true' "$f"; } && err=yes
 	fired=no
 	# Anchor the skill match: allow only an optional plugin prefix ending
 	# in ':' and require a closing quote right after the name, so e.g.
@@ -86,11 +111,12 @@ while IFS= read -r line; do
 	[ -n "$f" ] && grep -q "\"name\":\"Skill\"" "$f" && grep -qE "\"skill\":[[:space:]]*\"([^\"]*:)?${SKILL}\"" "$f" && fired=yes
 
 	want=$([ "$sign" = "+" ] && echo yes || echo no)
-	if [ "$fired" = "$want" ]; then verdict="OK  "; pass=$((pass+1)); else verdict="MISS"; fail=$((fail+1)); fi
+	if [ "$err" = yes ]; then verdict="ERR "; fail=$((fail+1))
+	elif [ "$fired" = "$want" ]; then verdict="OK  "; pass=$((pass+1)); else verdict="MISS"; fail=$((fail+1)); fi
 	results="${results}${verdict} want=${want} fired=${fired} | ${prompt:0:70}\n"
 done < "$PROMPTS"
 
 echo "== trigger-eval: $SKILL (model: $MODEL) =="
 printf "%b" "$results"
-echo "== $pass ok, $fail miss =="
+echo "== $pass ok, $fail miss or err =="
 [ "$fail" -eq 0 ]

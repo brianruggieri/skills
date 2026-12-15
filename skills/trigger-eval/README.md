@@ -15,7 +15,7 @@ Chase AI's skill-evals post, rebuilt on our headless-claude-hygiene rules).
                                                  # prompt text can't mutate the repo; TRIGGER_EVAL_UNSAFE_CWD=1 forces dontAsk
 ```
 
-Exit 0 = perfect matrix; nonzero = at least one MISS (or quota gate refused).
+Exit 0 = perfect matrix; nonzero = at least one MISS or ERR (or quota gate refused).
 
 ## Prompt sets
 
@@ -38,6 +38,29 @@ Negative prompts are the valuable half: write them as near-misses
   model's cwd; known junk, session-archaeology filters them.
 - Quota gate at 85% runs first; the nested-session hang is avoided with
   `env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT`.
+- **Skill-listing budget.** Claude Code fits the skill listing into ~1%
+  of the model's context. Past that it lists user and plugin skills by
+  name only; only built-ins keep their descriptions. With ~130 skills
+  installed, a 200k-context model (Haiku) on stock settings sees no user
+  or plugin descriptions at all. Measured 2026-12-15 on Claude Code
+  2.1.334: the run's `skill_listing` attachment had descriptions on 15 of
+  130 lines, none of them user or plugin skills, and the `codex-imagegen`
+  matrix scored 3/6. With `SLASH_COMMAND_TOOL_CHAR_BUDGET=100000`, all
+  130 lines had descriptions and the same matrix scored 5/6. So `run.sh`
+  exports `SLASH_COMMAND_TOOL_CHAR_BUDGET=100000` unless the environment
+  already sets it, and prints the budget in effect. The default matrix
+  therefore measures the description itself, which a 1M-context session
+  sees, not what a stock Haiku session sees. To measure the stock,
+  name-only behavior, pass `--stock-budget`.
+- The matrix loads the INSTALLED skill (`~/.claude/skills/<skill>`, often
+  a symlink to a checkout), not a copy in the `--cwd` project: a
+  project-scope `.claude/skills/<skill>` with the same name does not
+  shadow it (probe-verified). Test a candidate description where the
+  installed link points.
+- `claude -p` runs with `</dev/null`: it reads inherited stdin, which in
+  the loop is the prompts file, and appends it to every prompt. A call
+  that writes no transcript or hits an API error (401, quota) scores
+  `ERR`, not a pass.
 - Trigger behavior is model-dependent: a matrix that passes on haiku is
   a floor, not a ceiling. Re-run with your daily-driver model before
   trusting a borderline skill description.

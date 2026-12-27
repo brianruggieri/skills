@@ -1,6 +1,6 @@
 ---
 name: brain-sleep
-description: "Use ONLY when the user explicitly asks to run the memory consolidation cycle — 'run brain sleep', 'brain-sleep', 'consolidate your memories', 'run the decay pass' — or when invoked by the weekly schedule. Distills new session logs into memory files, evicts stale ones. NOT for summarizing a session, answering what-did-I-do-recently questions (use session-archaeology), or any code/repo cleanup."
+description: "Use ONLY when the user explicitly asks to run the memory consolidation cycle — 'run brain sleep', 'brain-sleep', 'consolidate your memories', 'run the decay pass' — or when invoked by the weekly schedule. Distills new session logs into memory files and evicts stale ones. NOT for summarizing a session, answering what-did-I-do-recently questions (use session-archaeology), or any code/repo cleanup."
 ---
 
 # /brain-sleep — weekly consolidation + decay cycle

@@ -109,7 +109,7 @@ while IFS= read -r line; do
 	fired=no
 	# Anchor the skill match: allow only an optional plugin prefix ending
 	# in ':' and require a closing quote right after the name, so e.g.
-	# evaluating fix-pr-reviews doesn't count forgejo-fix-pr-reviews.
+	# evaluating fix-pr-reviews doesn't count other-fix-pr-reviews.
 	[ -n "$f" ] && grep -q "\"name\":\"Skill\"" "$f" && grep -qE "\"skill\":[[:space:]]*\"([^\"]*:)?${SKILL}\"" "$f" && fired=yes
 
 	want=$([ "$sign" = "+" ] && echo yes || echo no)

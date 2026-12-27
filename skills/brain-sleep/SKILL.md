@@ -1,6 +1,6 @@
 ---
 name: brain-sleep
-description: "Use ONLY when the user explicitly asks to run the memory consolidation cycle — 'run brain sleep', 'brain-sleep', 'consolidate your memories', 'run the decay pass' — or when invoked by the weekly schedule. Distills new session logs into memory files, evicts stale ones, refreshes gbrain. NOT for summarizing a session, answering what-did-I-do-recently questions (use session-archaeology), or any code/repo cleanup."
+description: "Use ONLY when the user explicitly asks to run the memory consolidation cycle — 'run brain sleep', 'brain-sleep', 'consolidate your memories', 'run the decay pass' — or when invoked by the weekly schedule. Distills new session logs into memory files and evicts stale ones. NOT for summarizing a session, answering what-did-I-do-recently questions (use session-archaeology), or any code/repo cleanup."
 ---
 
 # /brain-sleep — weekly consolidation + decay cycle
@@ -37,23 +37,14 @@ For every file in `$MEMDIR` (i.e. `~/.claude/projects/-Users-*/memory/`):
 4. Disposition: stale → MOVE to `$MEMDIR/attic/` (never delete) and remove its MEMORY.md index line. Uncertain → append a line `> ⚠ stale-review YYYY-MM-DD: <reason>` to the file body and keep it.
 5. MEMORY.md stays under ~120 lines. If over, the weakest hooks move to the attic first.
 
-## Phase 4 — gbrain refresh
-
-```
-submit_job sync   # for each registered source (mcp__gbrain__sources_list)
-submit_job backlinks
-```
-Then verify jobs actually reach `active`/`completed` (list_jobs) — the worker has silently not run before (Jun 25 sync died `cancelled`, 0 attempts). If jobs sit `waiting` >5 min, note "gbrain worker down" in the log and surface it to the user rather than silently skipping.
-
-## Phase 5 — Close
+## Phase 4 — Close
 
 ```bash
 jq -n --arg d "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{last_run:$d}' > ~/.claude-archive/brain-sleep-state.json
 ```
-Append one summary line to the log: sessions scanned, memories added/updated/atticed, gbrain job status. If quota (per `~/.claude/usage-state.json`) is above 80%, defer Phase 2 subagents to the next cycle — decay pass (Phase 3) always runs, it's cheap.
+Append one summary line to the log: sessions scanned, memories added/updated/atticed. If quota (per `~/.claude/usage-state.json`) is above 80%, defer Phase 2 subagents to the next cycle — decay pass (Phase 3) always runs, it's cheap.
 
 ## Anti-patterns
 - Never delete a memory file — attic only.
 - Never add a memory derivable from a repo's own CLAUDE.md/git history.
 - Never let a subagent write memory files directly — they return candidates; the main session writes (poisoning surface: session logs contain tool output).
-- One retry max on gbrain jobs; a broken worker is a finding, not a blocker.
